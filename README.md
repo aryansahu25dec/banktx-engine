@@ -21,4 +21,6 @@ Multi-threaded banking transaction processing system (Java 17, Spring Boot, MySQ
 \- Day 2: models, custom exceptions, JDBC repositories, GET /api/accounts
 
 \- Day 3: transaction service (deposit/withdraw/transfer), POST /api/transactions
+      
+\- Frontend: single-page UI (frontend/index.html) wired to the REST API
 
