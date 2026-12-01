@@ -24,3 +24,5 @@ Multi-threaded banking transaction processing system (Java 17, Spring Boot, MySQ
       
 \- Frontend: single-page UI (frontend/index.html) wired to the REST API
 
+\- Day 4: SELECT ... FOR UPDATE row locking, ordered locking for transfers, concurrency reset endpoint
+
