@@ -33,7 +33,6 @@ public class TransactionService {
     }
 
     public TransactionResult process(TransactionRequest req) {
-        // Requests we cannot even store (no id, or a type the table cannot hold)
         if (req.transactionId() == null || req.transactionId().isBlank()) {
             return new TransactionResult("REJECTED", "transactionId is required",
                     "InvalidTransactionException");
@@ -49,7 +48,7 @@ public class TransactionService {
             if (transactions.existsByTransactionId(req.transactionId())) {
                 throw new DuplicateTransactionException("duplicate");
             }
-            // One DB transaction: balance change + SUCCESS row commit together or not at all
+            // One DB transaction: row locks, balance change and SUCCESS row commit together or not at all
             String message = tx.execute(status -> {
                 String msg = apply(req);
                 transactions.insert(row(req, "SUCCESS", msg, null));
@@ -85,18 +84,19 @@ public class TransactionService {
         }
     }
 
+    /** Runs inside the DB transaction. Every account is read with a row lock (SELECT ... FOR UPDATE). */
     private String apply(TransactionRequest r) {
         BigDecimal amt = r.amount();
 
         if (r.type().equals("DEPOSIT")) {
-            Account dst = load(r.destinationAccount());
+            Account dst = lock(r.destinationAccount());
             requireActive(dst);
             accounts.updateBalance(dst.accountId(), dst.balance().add(amt));
             return "Credited " + amt + " to " + dst.accountId();
         }
 
         if (r.type().equals("WITHDRAWAL")) {
-            Account src = load(r.sourceAccount());
+            Account src = lock(r.sourceAccount());
             requireActive(src);
             requireFunds(src, amt);
             accounts.updateBalance(src.accountId(), src.balance().subtract(amt));
@@ -107,8 +107,14 @@ public class TransactionService {
         if (r.sourceAccount().equals(r.destinationAccount())) {
             throw new InvalidTransactionException("Source and destination accounts cannot be identical");
         }
-        Account src = load(r.sourceAccount());
-        Account dst = load(r.destinationAccount());
+        // Deterministic lock order: lower account ID first, whatever the direction of the transfer.
+        // Two opposite transfers (A to B and B to A) then queue up instead of deadlocking.
+        boolean sourceFirst = r.sourceAccount().compareTo(r.destinationAccount()) < 0;
+        Account first = lock(sourceFirst ? r.sourceAccount() : r.destinationAccount());
+        Account second = lock(sourceFirst ? r.destinationAccount() : r.sourceAccount());
+        Account src = sourceFirst ? first : second;
+        Account dst = sourceFirst ? second : first;
+
         requireActive(src);
         requireActive(dst);
         requireFunds(src, amt);
@@ -117,8 +123,8 @@ public class TransactionService {
         return "Transferred " + amt + " from " + src.accountId() + " to " + dst.accountId();
     }
 
-    private Account load(String accountId) {
-        return accounts.findById(accountId).orElseThrow(
+    private Account lock(String accountId) {
+        return accounts.findByIdForUpdate(accountId).orElseThrow(
                 () -> new AccountNotFoundException("Account " + accountId + " not found"));
     }
 

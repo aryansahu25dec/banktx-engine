@@ -36,4 +36,15 @@ public class AccountRepository {
         jdbc.update("UPDATE account SET balance = ? WHERE account_id = ?",
                 newBalance, accountId);
     }
+        /** Locks the account row until the surrounding DB transaction commits or rolls back. */
+    public Optional<Account> findByIdForUpdate(String accountId) {
+        return jdbc.query(SELECT + " WHERE a.account_id = ? FOR UPDATE OF a", MAPPER, accountId)
+                   .stream().findFirst();
+    }
+
+    /** Test-only helper: restores an account to ACTIVE with the given balance. */
+    public void resetForTest(String accountId, java.math.BigDecimal balance) {
+        jdbc.update("UPDATE account SET balance = ?, status = 'ACTIVE' WHERE account_id = ?",
+                balance, accountId);
+    }
 }
