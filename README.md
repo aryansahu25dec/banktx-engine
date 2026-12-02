@@ -26,3 +26,5 @@ Multi-threaded banking transaction processing system (Java 17, Spring Boot, MySQ
 
 \- Day 4: SELECT ... FOR UPDATE row locking, ordered locking for transfers, concurrency reset endpoint
 
+/- Day 5: JUnit concurrency tests (competing withdrawals, duplicate ID, opposite transfers)
+
