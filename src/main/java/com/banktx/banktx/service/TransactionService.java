@@ -7,6 +7,9 @@ import com.banktx.banktx.model.Account;
 import com.banktx.banktx.model.BankTransaction;
 import com.banktx.banktx.repository.AccountRepository;
 import com.banktx.banktx.repository.TransactionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -18,6 +21,7 @@ import java.util.Set;
 @Service
 public class TransactionService {
 
+    private static final Logger log = LoggerFactory.getLogger(TransactionService.class);
     private static final Set<String> TYPES = Set.of("DEPOSIT", "WITHDRAWAL", "TRANSFER");
 
     private final AccountRepository accounts;
@@ -32,7 +36,32 @@ public class TransactionService {
         this.tx = tx;
     }
 
+    /** Entry point: tags every log line of this request with txn=<id>, then logs the outcome. */
     public TransactionResult process(TransactionRequest req) {
+        if (req.transactionId() != null) {
+            MDC.put("txnId", req.transactionId());
+        }
+        long start = System.nanoTime();
+        try {
+            log.debug("received type={} source={} destination={} amount={}",
+                    req.type(), req.sourceAccount(), req.destinationAccount(), req.amount());
+
+            TransactionResult result = doProcess(req);
+
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            if ("SUCCESS".equals(result.status())) {
+                log.info("finished status=SUCCESS durationMs={}", ms);
+            } else {
+                log.warn("finished status={} category={} reason={} durationMs={}",
+                        result.status(), result.errorCategory(), result.reason(), ms);
+            }
+            return result;
+        } finally {
+            MDC.remove("txnId");   // threads are reused, so always clean up
+        }
+    }
+
+    private TransactionResult doProcess(TransactionRequest req) {
         if (req.transactionId() == null || req.transactionId().isBlank()) {
             return new TransactionResult("REJECTED", "transactionId is required",
                     "InvalidTransactionException");
@@ -65,6 +94,7 @@ public class TransactionService {
         } catch (InsufficientBalanceException e) {
             return record(req, "FAILED", e.getMessage(), "InsufficientBalanceException");
         } catch (DataAccessException e) {
+            log.error("database error while processing transaction", e);
             return record(req, "FAILED", "Database error: " + e.getClass().getSimpleName(),
                     "DatabaseException");
         }
@@ -124,6 +154,7 @@ public class TransactionService {
     }
 
     private Account lock(String accountId) {
+        log.debug("locking account {}", accountId);
         return accounts.findByIdForUpdate(accountId).orElseThrow(
                 () -> new AccountNotFoundException("Account " + accountId + " not found"));
     }
