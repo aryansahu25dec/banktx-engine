@@ -43,11 +43,19 @@ public class TransactionRepository {
                 t.amount(), t.status(), t.reason(), t.errorCategory());
     }
 
-        public void insertFailure(String transactionId, String errorCategory, String reason) {
+    public void insertFailure(String transactionId, String errorCategory, String reason) {
         jdbc.update("""
                 INSERT INTO failed_transaction (transaction_id, error_category, reason)
                 VALUES (?,?,?)
                 """, transactionId, errorCategory, reason);
     }
-    
+
+    /** One audit row per processing attempt: which thread, what operation, what result, how long. */
+    public void insertAudit(String transactionId, String threadName, String operation,
+                            String result, int durationMs) {
+        jdbc.update("""
+                INSERT INTO transaction_audit (transaction_id, thread_name, operation, result, duration_ms)
+                VALUES (?,?,?,?,?)
+                """, transactionId, threadName, operation, result, durationMs);
+    }
 }

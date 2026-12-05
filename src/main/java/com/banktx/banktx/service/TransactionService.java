@@ -46,14 +46,13 @@ public class TransactionService {
             log.debug("received type={} source={} destination={} amount={}",
                     req.type(), req.sourceAccount(), req.destinationAccount(), req.amount());
 
-            TransactionResult result = doProcess(req);
+            TransactionResult result = doProcess(req, start);
 
-            long ms = (System.nanoTime() - start) / 1_000_000;
             if ("SUCCESS".equals(result.status())) {
-                log.info("finished status=SUCCESS durationMs={}", ms);
+                log.info("finished status=SUCCESS durationMs={}", elapsedMs(start));
             } else {
                 log.warn("finished status={} category={} reason={} durationMs={}",
-                        result.status(), result.errorCategory(), result.reason(), ms);
+                        result.status(), result.errorCategory(), result.reason(), elapsedMs(start));
             }
             return result;
         } finally {
@@ -61,7 +60,7 @@ public class TransactionService {
         }
     }
 
-    private TransactionResult doProcess(TransactionRequest req) {
+    private TransactionResult doProcess(TransactionRequest req, long start) {
         if (req.transactionId() == null || req.transactionId().isBlank()) {
             return new TransactionResult("REJECTED", "transactionId is required",
                     "InvalidTransactionException");
@@ -77,26 +76,29 @@ public class TransactionService {
             if (transactions.existsByTransactionId(req.transactionId())) {
                 throw new DuplicateTransactionException("duplicate");
             }
-            // One DB transaction: row locks, balance change and SUCCESS row commit together or not at all
+            // One DB transaction: row locks, balance change, SUCCESS row and audit row
+            // commit together or not at all
             String message = tx.execute(status -> {
                 String msg = apply(req);
                 transactions.insert(row(req, "SUCCESS", msg, null));
+                transactions.insertAudit(req.transactionId(), threadName(), req.type(),
+                        "SUCCESS", elapsedMs(start));
                 return msg;
             });
             return new TransactionResult("SUCCESS", message, null);
 
         } catch (DuplicateTransactionException | DuplicateKeyException e) {
-            return duplicate(req);
+            return duplicate(req, start);
         } catch (InvalidTransactionException e) {
-            return record(req, "REJECTED", e.getMessage(), "InvalidTransactionException");
+            return record(req, "REJECTED", e.getMessage(), "InvalidTransactionException", start);
         } catch (AccountNotFoundException e) {
-            return record(req, "FAILED", e.getMessage(), "AccountNotFoundException");
+            return record(req, "FAILED", e.getMessage(), "AccountNotFoundException", start);
         } catch (InsufficientBalanceException e) {
-            return record(req, "FAILED", e.getMessage(), "InsufficientBalanceException");
+            return record(req, "FAILED", e.getMessage(), "InsufficientBalanceException", start);
         } catch (DataAccessException e) {
             log.error("database error while processing transaction", e);
             return record(req, "FAILED", "Database error: " + e.getClass().getSimpleName(),
-                    "DatabaseException");
+                    "DatabaseException", start);
         }
     }
 
@@ -174,21 +176,30 @@ public class TransactionService {
 
     // ---------- recording outcomes ----------
 
-    /** Stores a FAILED/REJECTED attempt in its own DB transaction. */
+    /** Stores a FAILED/REJECTED attempt (transaction row, failure row, audit row) in its own DB transaction. */
     private TransactionResult record(TransactionRequest req, String status,
-                                     String reason, String category) {
+                                     String reason, String category, long start) {
         try {
             tx.executeWithoutResult(s -> {
                 transactions.insert(row(req, status, reason, category));
                 transactions.insertFailure(req.transactionId(), category, reason);
+                transactions.insertAudit(req.transactionId(), threadName(), req.type(),
+                        status, elapsedMs(start));
             });
         } catch (DuplicateKeyException e) {
-            return duplicate(req);
+            return duplicate(req, start);
         }
         return new TransactionResult(status, reason, category);
     }
 
-    private TransactionResult duplicate(TransactionRequest req) {
+    /** A repeated ID changes no balance, but the attempt itself is still audited. */
+    private TransactionResult duplicate(TransactionRequest req, long start) {
+        try {
+            tx.executeWithoutResult(s -> transactions.insertAudit(req.transactionId(),
+                    threadName(), req.type(), "DUPLICATE", elapsedMs(start)));
+        } catch (DataAccessException e) {
+            log.warn("could not write audit row for duplicate: {}", e.getClass().getSimpleName());
+        }
         return new TransactionResult("REJECTED",
                 "Duplicate transactionId (" + req.transactionId() + ") - no balance change applied.",
                 "DuplicateTransactionException");
@@ -200,6 +211,10 @@ public class TransactionService {
         return new BankTransaction(r.transactionId(), r.sourceAccount(), r.destinationAccount(),
                 amt, r.type(), status, reason, category, null);
     }
+
+    private String threadName() { return Thread.currentThread().getName(); }
+
+    private int elapsedMs(long start) { return (int) ((System.nanoTime() - start) / 1_000_000); }
 
     private boolean isBlank(String s) { return s == null || s.isBlank(); }
 }
