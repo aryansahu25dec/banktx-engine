@@ -28,3 +28,5 @@ Multi-threaded banking transaction processing system (Java 17, Spring Boot, MySQ
 
 /- Day 5: JUnit concurrency tests (competing withdrawals, duplicate ID, opposite transfers)
 
+/- Day 6: structured logging with transaction id, global exception handler, audit rows
+
