@@ -27,6 +27,16 @@ public class TransactionRepository {
                 """, MAPPER, limit);
     }
 
+        public List<BankTransaction> findByAccount(String accountId, int limit) {
+        return jdbc.query("""
+                SELECT transaction_id, source_account, destination_account, amount,
+                       type, status, reason, error_category, created_at
+                FROM bank_transaction
+                WHERE source_account = ? OR destination_account = ?
+                ORDER BY created_at DESC, id DESC LIMIT ?
+                """, MAPPER, accountId, accountId, limit);
+    }
+
     public boolean existsByTransactionId(String transactionId) {
         Integer n = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM bank_transaction WHERE transaction_id = ?",

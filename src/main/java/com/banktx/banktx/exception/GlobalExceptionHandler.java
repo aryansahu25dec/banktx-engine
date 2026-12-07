@@ -56,6 +56,12 @@ public class GlobalExceptionHandler {
         return body(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Request body is missing or not valid JSON");
     }
 
+        @ExceptionHandler(DuplicateAccountException.class)
+    public ResponseEntity<Map<String, Object>> duplicateAccount(DuplicateAccountException e) {
+        log.warn("duplicate account: {}", e.getMessage());
+        return body(HttpStatus.CONFLICT, "DUPLICATE_ACCOUNT", e.getMessage());
+    }
+
     // Last resort: never leak a stack trace to the client
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> unexpected(Exception e) {
