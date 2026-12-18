@@ -1,0 +1,4 @@
+{"threads":1,"count":50000,"totalTimeMs":256746,"successful":50000,"failed":0,"tps":194.7,"bottleneck":"Pool limit not hit; limit is probably database row locks and commit (disk) time","firstFailure":null} 
+{"threads":5,"count":50000,"totalTimeMs":67263,"successful":50000,"failed":0,"tps":743.4,"bottleneck":"Pool limit not hit; limit is probably database row locks and commit (disk) time","firstFailure":null} 
+{"threads":10,"count":50000,"totalTimeMs":42265,"successful":50000,"failed":0,"tps":1183.0,"bottleneck":"Pool limit not hit; limit is probably database row locks and commit (disk) time","firstFailure":null} 
+{"threads":20,"count":50000,"totalTimeMs":44234,"successful":50000,"failed":0,"tps":1130.4,"bottleneck":"Pool limit not hit; limit is probably database row locks and commit (disk) time","firstFailure":null} 
