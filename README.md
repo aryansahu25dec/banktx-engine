@@ -33,5 +33,6 @@ Multi-threaded banking transaction processing system (Java 17, Spring Boot, MySQ
 \- Day 7: account create/status/history endpoints, validation unit tests
 
 \- Day 8 (part 1): five SQL reports and report endpoints
-         (part 2): seeded 100k rows, tested 3 indexes with EXPLAIN ANALYZE (no gain, dropped)
+         \ (part 2): seeded 100k rows, tested 3 indexes with EXPLAIN ANALYZE (no gain, dropped)
 
+\- Day 9: benchmark endpoint, 50,000 transactions at 1/5/10/20 threads (peak about 1180 tps at 10 threads)
