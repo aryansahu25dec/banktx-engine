@@ -83,9 +83,7 @@ curl -X POST "http://localhost:8080/api/benchmark?threads=10&count=50000"
 
 ## Diagrams
 
-[ER diagram and architecture diagram links.]
-
-
+ER diagram and architecture diagram: [docs/diagrams.md](docs/diagrams.md)
 
 
 \## Progress log
