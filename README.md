@@ -28,6 +28,10 @@ This project is a transaction processing system that handles payments and transf
 
 Run the tests with `mvnw.cmd test` (MySQL must be running and `DB_PASSWORD` set; the concurrency tests use the real database).
 
+Note: the tests write rows to the same database. To get a clean demo again, re-run
+`mysql -u root -p < sql\schema.sql` and `mysql -u root -p banktx < sql\seed.sql`.
+
+
 ## API endpoints
 | Method | Path | Purpose |
 |---|---|---|
